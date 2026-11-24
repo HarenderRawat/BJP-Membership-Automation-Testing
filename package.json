@@ -1,0 +1,27 @@
+{
+  "name": "bjp-membership-automation",
+  "version": "1.0.0",
+  "description": "Enterprise-Grade QA Automation Framework for BJP Membership Portal",
+  "main": "index.js",
+  "scripts": {
+    "test": "npx playwright test --headed",
+    "test:headless": "npx playwright test",
+    "test:headed": "npx playwright test --headed",
+    "test:auth": "npx playwright test --grep @auth --headed",
+    "test:onboarding": "npx playwright test --grep @onboarding --headed",
+    "test:dashboard": "npx playwright test --grep @dashboard --headed",
+    "test:profile": "npx playwright test --grep @profile --headed",
+    "test:referral": "npx playwright test --grep @referral --headed",
+    "test:roles": "npx playwright test --grep @roles --headed",
+    "test:journeys": "npx playwright test tests/e2e-user-journeys/ --headed",
+    "test:cancellation": "npx playwright test --grep @cancellation --headed",
+    "test:regression": "npx playwright test --grep @regression --headed",
+    "report": "npx playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.50.0",
+    "@types/node": "^22.0.0",
+    "dotenv": "^16.4.7",
+    "typescript": "^5.7.0"
+  }
+}
