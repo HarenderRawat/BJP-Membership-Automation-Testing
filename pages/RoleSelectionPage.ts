@@ -219,14 +219,14 @@ export class RoleSelectionPage extends BasePage {
     await yesBtn.click({ force: true });
     await this.page.waitForTimeout(1500);
 
-    // Assert error toast/banner if referral limit reached
-    const errorBanner = this.page.locator(':has-text("The referral limit of 5 primary members has been reached"), [role="alert"]').last();
+    // Assert error toast/banner if referral limit reached (specifically match limit text, avoiding generic success alerts)
+    const errorBanner = this.page.locator(':has-text("The referral limit of 5 primary members has been reached"), :has-text("referral limit")').last();
     let errorText = '';
     if (await errorBanner.isVisible({ timeout: 5000 }).catch(() => false)) {
       errorText = (await errorBanner.innerText()).trim();
       console.log(`[RoleSelectionPage] ✓ Captured expected 5-member referral limit error: "${errorText}"`);
     } else {
-      console.log('[RoleSelectionPage] Note: 5-member referral limit error toast did not appear (referral count under 5 on staging).');
+      console.log(`[RoleSelectionPage] Note: 5-member referral limit error toast did not appear for code "${referralCode}" (referral count under 5 on staging).`);
     }
 
     // Dismiss dialog using 'No' or Okay if still open
