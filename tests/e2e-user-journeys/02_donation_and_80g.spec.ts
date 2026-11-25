@@ -39,7 +39,8 @@ test.describe('BJP Membership Portal – Complete 3-User Multi-Role Donation & 8
     await page.waitForTimeout(2000);
     expect(page.url()).toContain('user-details');
 
-    await onboardingPage.completeOnboardingForm(testDataConfig.standardUser);
+    // Onboard Primary Member with Early Pledge Check & Empty Save Validation
+    await onboardingPage.completeOnboardingForm(testDataConfig.standardUser, true);
     await rolePage.selectRole('Primary Member');
     const pmId = await rolePage.confirmPrimaryMemberSuccess();
     console.log(`[PHASE 1] ✓ Primary Member onboarded successfully with Member ID: ${pmId}`);
@@ -174,7 +175,8 @@ test.describe('BJP Membership Portal – Complete 3-User Multi-Role Donation & 8
     await loginPage.loginWithDynamicOtp(donorPhone);
     await page.waitForURL(/user-details/i, { timeout: 20000 }).catch(() => {});
     await page.waitForTimeout(2000);
-    await onboardingPage.completeOnboardingForm(testDataConfig.standardUser);
+    // Onboard Donor (standard onboarding without early pledge validation)
+    await onboardingPage.completeOnboardingForm(testDataConfig.standardUser, false);
 
     // Select Donor role (stays as Donor)
     await rolePage.selectRole('Donor');
@@ -217,9 +219,8 @@ test.describe('BJP Membership Portal – Complete 3-User Multi-Role Donation & 8
     await loginPage.loginWithDynamicOtp(volunteerPhone);
     await page.waitForURL(/user-details/i, { timeout: 20000 }).catch(() => {});
     await page.waitForTimeout(2000);
-    await onboardingPage.completeOnboardingForm(testDataConfig.standardUser);
-
-    // Select Volunteer role (Online mode, 15 hours)
+    // Onboard Volunteer (standard onboarding without early pledge validation)
+    await onboardingPage.completeOnboardingForm(testDataConfig.standardUser, false);
     await rolePage.selectRole('Volunteer', { mode: 'Online', hours: 15 });
     await page.waitForTimeout(3000);
     console.log('[PHASE 3] User 3 onboarded as Volunteer.');
