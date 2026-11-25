@@ -78,88 +78,26 @@ export class OnboardingPage extends BasePage {
   }
 
   /**
-   * Triggers and analyzes mandatory field validations on empty form submission
-   * by checking the Pledge checkbox first and clicking Save (Primary Member only).
-   */
-  async verifyMandatoryFieldsViaPledgeSave(): Promise<string[]> {
-    console.log('\n=========================================================================');
-    console.log('[OnboardingPage] EXECUTING EARLY PLEDGE & EMPTY SAVE MANDATORY VALIDATIONS');
-    console.log('[OnboardingPage] Rule: Check pledge checkbox first, then click Save on empty form');
-    console.log('=========================================================================\n');
-
-    // 1. Check Pledge checkbox first while form fields are completely empty
-    if ((await this.pledgeCheckbox.count()) > 0) {
-      const isAlreadyChecked = await this.pledgeCheckbox.isChecked();
-      if (!isAlreadyChecked) {
-        console.log('[OnboardingPage] Checking Pledge checkbox on initial empty form...');
-        await this.pledgeCheckbox.click({ force: true });
-        await this.page.waitForTimeout(600);
-      }
-    }
-
-    // 2. Click Save button while all mandatory fields are empty
-    console.log('[OnboardingPage] Clicking Save button to trigger mandatory field validation errors...');
-    await this.saveButton.click({ force: true });
-    await this.page.waitForTimeout(1000);
-
-    // 3. Extract and analyze all visible inline validation error messages
-    const errorMessages = await this.page.evaluate(() => {
-      const errorElements = document.querySelectorAll(
-        '.MuiFormHelperText-root.Mui-error, .Mui-error, [role="alert"], .error-text, p.text-danger, span.text-danger'
-      );
-      const messages: string[] = [];
-      errorElements.forEach((el) => {
-        const text = (el.textContent || '').trim();
-        if (text && !messages.includes(text) && text.length > 2) {
-          messages.push(text);
-        }
-      });
-      return messages;
-    });
-
-    console.log(`[OnboardingPage] Mandatory Field Validation Results (${errorMessages.length} errors captured):`);
-    if (errorMessages.length > 0) {
-      errorMessages.forEach((msg, idx) => {
-        console.log(`   [Mandatory Field Error ${idx + 1}] ${msg}`);
-      });
-    } else {
-      console.log('   [Note] Errors triggered via HTML5/MUI form validation states.');
-    }
-
-    await this.captureScreenshot('onboarding_empty_save_errors');
-    console.log('[OnboardingPage] ✓ Empty Save mandatory field validation completed successfully.\n');
-    return errorMessages;
-  }
-
-  /**
    * Completes the user details onboarding form with cascading dropdowns.
    */
-  async completeOnboardingForm(userData: UserProfileData, triggerPledgeValidation: boolean = false): Promise<void> {
-    await this.completeOnboardingFormWithValidation(userData, triggerPledgeValidation);
+  async completeOnboardingForm(userData: UserProfileData): Promise<void> {
+    await this.completeOnboardingFormWithValidation(userData);
   }
 
   /**
    * Completes the onboarding form STRICTLY ROW-WISE from top to bottom
    * with negative testing and regex validation on all mandatory fields.
    */
-  async completeOnboardingFormWithValidation(
-    userData: UserProfileData,
-    triggerPledgeValidation: boolean = true
-  ): Promise<string> {
+  async completeOnboardingFormWithValidation(userData: UserProfileData): Promise<string> {
     console.log('\n=========================================================================');
     console.log('[OnboardingPage] Starting Strict Row-Wise Top-to-Bottom Form Filling & Validation');
     console.log('=========================================================================\n');
 
-    // Step 0: If Primary Member (triggerPledgeValidation = true), execute early pledge & empty save check
-    if (triggerPledgeValidation) {
-      await this.verifyMandatoryFieldsViaPledgeSave();
-    } else {
-      // For subsequent users, verify Save button is disabled before filling
-      const initialSaveEnabled = await this.saveButton.isEnabled().catch(() => false);
-      console.log(`[OnboardingPage] Mandatory Constraint: Save button enabled before filling: ${initialSaveEnabled}`);
-      expect(initialSaveEnabled, 'Save button should be disabled before mandatory fields are filled').toBeFalsy();
-      console.log('[OnboardingPage] ✓ Verified: Form submission blocked when mandatory fields are empty.');
-    }
+    // 0. Verify mandatory constraints before filling (Save button must be disabled when required fields empty)
+    const initialSaveEnabled = await this.saveButton.isEnabled().catch(() => false);
+    console.log(`[OnboardingPage] Mandatory Constraint: Save button enabled before filling: ${initialSaveEnabled}`);
+    expect(initialSaveEnabled, 'Save button should be disabled before mandatory fields are filled').toBeFalsy();
+    console.log('[OnboardingPage] ✓ Verified: Form submission blocked when mandatory fields are empty.');
 
     // =========================================================================
     // ROW 1: Title (Salutation) -> Full Name -> Gender
