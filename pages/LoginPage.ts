@@ -99,7 +99,14 @@ export class LoginPage extends BasePage {
   async verifyOtp(): Promise<void> {
     console.log('[LoginPage] Clicking "Verify OTP" button...');
     await this.verifyOtpButton.click();
-    await this.page.waitForTimeout(3000);
+    await this.page.waitForURL(/user-details|dashboard|role/i, { timeout: 20000 }).catch(async () => {
+      console.log('[LoginPage] Retrying Verify OTP click...');
+      if (await this.verifyOtpButton.isVisible().catch(() => false)) {
+        await this.verifyOtpButton.click({ force: true });
+        await this.page.waitForURL(/user-details|dashboard|role/i, { timeout: 15000 }).catch(() => {});
+      }
+    });
+    await this.page.waitForTimeout(2000);
   }
 
   /**

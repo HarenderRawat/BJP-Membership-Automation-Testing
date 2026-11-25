@@ -73,6 +73,14 @@ export class RoleSelectionPage extends BasePage {
 
     if (role === 'Volunteer') {
       await this.confirmVolunteerSuccess();
+    } else if (role === 'Donor') {
+      const donorDialog = this.page.locator('[role="dialog"], .MuiDialog-root, .modal').filter({ hasText: /Donor|Congratulations|Success/i }).last();
+      if (await donorDialog.isVisible({ timeout: 5000 }).catch(() => false)) {
+        console.log('[RoleSelectionPage] Dismissing Donor confirmation popup...');
+        const okayBtn = donorDialog.locator('button:has-text("Okay"), button:has-text("OK"), button:has-text("Close")').first();
+        await okayBtn.click().catch(() => {});
+        await this.page.waitForTimeout(1000);
+      }
     }
   }
 

@@ -16,10 +16,23 @@ export class BasePage {
   async navigateTo(urlPath: string = ''): Promise<void> {
     const fullUrl = urlPath.startsWith('http') ? urlPath : `${envConfig.baseUrl}${urlPath}`;
     console.log(`[BasePage] Navigating to: ${fullUrl}`);
-    await this.page.goto(fullUrl, {
-      waitUntil: 'domcontentloaded',
-      timeout: envConfig.browser.navigationTimeout,
-    });
+    try {
+      await this.page.goto(fullUrl, {
+        waitUntil: 'domcontentloaded',
+        timeout: envConfig.browser.navigationTimeout,
+      });
+    } catch (e: any) {
+      if (e.message && e.message.includes('ERR_ABORTED')) {
+        console.log('[BasePage] Navigation aborted by previous pending request, retrying after brief pause...');
+        await this.page.waitForTimeout(1500);
+        await this.page.goto(fullUrl, {
+          waitUntil: 'domcontentloaded',
+          timeout: envConfig.browser.navigationTimeout,
+        });
+      } else {
+        throw e;
+      }
+    }
     await this.page.waitForTimeout(1000);
   }
 
