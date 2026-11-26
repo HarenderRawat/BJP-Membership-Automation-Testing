@@ -14,7 +14,9 @@ export class BasePage {
    * Navigates to a specific path or full URL.
    */
   async navigateTo(urlPath: string = ''): Promise<void> {
-    const fullUrl = urlPath.startsWith('http') ? urlPath : `${envConfig.baseUrl}${urlPath}`;
+    const cleanBase = envConfig.baseUrl.replace(/\/+$/, '');
+    const cleanPath = urlPath.replace(/^\/+/, '');
+    const fullUrl = urlPath.startsWith('http') ? urlPath : `${cleanBase}/${cleanPath}`;
     console.log(`[BasePage] Navigating to: ${fullUrl}`);
     try {
       await this.page.goto(fullUrl, {
