@@ -1,8 +1,8 @@
-import { defineConfig, devices } from '@playwright/test';
+import { defineConfig } from '@playwright/test';
 import { envConfig } from './config/environment.config';
 
 export default defineConfig({
-  testDir: './tests/e2e-user-journeys',
+  testDir: './tests',
   timeout: 600000,
   expect: {
     timeout: 10000,
@@ -35,5 +35,16 @@ export default defineConfig({
     video: 'off',
     trace: 'off',
   },
+  projects: [
+    {
+      name: 'user-journeys',
+      testDir: './tests/e2e-user-journeys',
+    },
+    {
+      name: 'admin-journeys',
+      testDir: './tests/e2e-admin-journeys',
+      dependencies: ['user-journeys'],
+    },
+  ],
   outputDir: 'reports/test-artifacts',
 });

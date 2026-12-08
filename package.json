@@ -14,6 +14,8 @@
     "test:referral": "npx playwright test --grep @referral --headed",
     "test:roles": "npx playwright test --grep @roles --headed",
     "test:journeys": "npx playwright test tests/e2e-user-journeys/ --headed",
+    "test:offline": "npx playwright test tests/e2e-user-journeys/05_offline_donation_flow.spec.ts --headed",
+    "test:admin": "npx playwright test --project=admin-journeys --no-deps --headed",
     "test:cancellation": "npx playwright test --grep @cancellation --headed",
     "test:regression": "npx playwright test --grep @regression --headed",
     "report": "npx playwright show-report"

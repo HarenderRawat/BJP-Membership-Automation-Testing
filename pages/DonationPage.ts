@@ -6,9 +6,11 @@ import * as fs from 'fs';
 
 export type DonationType = 'Active Membership' | 'Regular Donation' | 'Training Donation' | 'Test Donation';
 export type TrainingSubType = 'Mandal Training' | 'Zila Training' | 'Test Training 2' | 'Test Training 3';
+export type PaymentMode = 'Online' | 'Offline';
 
 export interface DonationSubmissionOptions {
   type: DonationType;
+  mode?: PaymentMode;
   subType?: TrainingSubType;
   amount?: number;
   panNumber?: string;
@@ -45,6 +47,10 @@ export class DonationPage extends BasePage {
   readonly regularDonationTab: Locator;
   readonly trainingDonationTab: Locator;
   readonly testDonationTab: Locator;
+
+  // Payment Mode Toggles (Online / Offline)
+  readonly paymentModeOnlineBtn: Locator;
+  readonly paymentModeOfflineBtn: Locator;
 
   // Amount inputs
   readonly customAmountInput: Locator;
@@ -88,6 +94,10 @@ export class DonationPage extends BasePage {
     this.regularDonationTab = page.getByRole('button', { name: /Regular Donation|नियमित/i }).first();
     this.trainingDonationTab = page.getByRole('button', { name: /Training Donation|प्रशिक्षण/i }).first();
     this.testDonationTab = page.getByRole('button', { name: /Test Donation/i }).first();
+
+    // Payment Mode Toggles (Online / Offline)
+    this.paymentModeOnlineBtn = page.locator('button:has-text("Online"), [role="button"]:has-text("Online")').first();
+    this.paymentModeOfflineBtn = page.locator('button:has-text("Offline"), [role="button"]:has-text("Offline")').first();
 
     // Amount & Actions
     this.customAmountInput = page.locator('input[placeholder*="Enter Amount"], input[placeholder*="Amount"]:not([type="hidden"]), input:not([type="hidden"])[name="amount"]').first();
@@ -266,6 +276,23 @@ export class DonationPage extends BasePage {
         }
       }
     }
+  }
+
+  /**
+   * Selects payment mode (Online or Offline) under Regular Donation.
+   */
+  async selectPaymentMode(mode: PaymentMode): Promise<void> {
+    console.log(`[DonationPage] Selecting payment mode: [${mode}]...`);
+    if (mode === 'Offline') {
+      await this.paymentModeOfflineBtn.waitFor({ state: 'visible', timeout: 5000 });
+      await this.paymentModeOfflineBtn.click();
+      console.log('[DonationPage] ✓ Selected "Offline" donation mode.');
+    } else {
+      await this.paymentModeOnlineBtn.waitFor({ state: 'visible', timeout: 5000 });
+      await this.paymentModeOnlineBtn.click();
+      console.log('[DonationPage] ✓ Selected "Online" donation mode.');
+    }
+    await this.page.waitForTimeout(1000);
   }
 
   /**
@@ -632,6 +659,53 @@ export class DonationPage extends BasePage {
   }
 
   /**
+   * Submits an Offline donation flow:
+   * 1. Navigates to Make Donation (if not already there).
+   * 2. Selects "Regular Donation" tab (or designated donation type).
+   * 3. Selects "Offline" mode toggle.
+   * 4. Enters donation amount.
+   * 5. Enters PAN details if amount >= 20,000 or panNumber is provided.
+   * 6. Checks mandatory declarations.
+   * 7. Clicks "Continue" button.
+   * 8. Waits for immediate redirect to `/en/dashboard/download80g` (bypasses Razorpay sandbox completely).
+   * 9. Verifies initial table row has status "Pending" and 80G receipt download is locked.
+   */
+  async submitOfflineDonation(options: { type?: DonationType; amount: number; panNumber?: string } = { amount: 2000 }): Promise<DonationTableRow> {
+    const donationType = options.type || 'Regular Donation';
+    const amount = options.amount || 2000;
+    console.log(`\n[DonationPage] --- SUBMITTING OFFLINE DONATION ([${donationType}], Amount: ₹${amount}) ---`);
+    await this.navigateToMakeDonation();
+    await this.selectDonationType(donationType);
+    await this.selectPaymentMode('Offline');
+    await this.setDonationAmount(amount);
+
+    if (options.panNumber) {
+      await this.enterPanDetails(options.panNumber);
+    }
+
+    await this.ensureDeclarationChecked();
+
+    console.log('[DonationPage] Clicking "Continue" to submit offline donation...');
+    await this.proceedToPayButton.click();
+
+    // Offline donation directly redirects to /en/dashboard/download80g without payment gateway
+    console.log('[DonationPage] Waiting for direct redirect to Donations & 80G list...');
+    await this.page.waitForURL(/download80g/i, { timeout: 30000 });
+    await this.page.waitForTimeout(2000);
+
+    // Verify row in table (Pending status, download button locked)
+    const rowData = await this.verifyLatest80GTableEntry({
+      type: donationType,
+      amount: amount,
+      expectedStatus: 'Pending',
+      shouldHaveDownloadReceipt: false, // Locked until Admin reviews and approves
+    });
+
+    console.log(`[DonationPage] ✓ Offline donation of ₹${amount} submitted and verified in Pending status.`);
+    return rowData;
+  }
+
+  /**
    * Completes the payment gateway simulation (e.g. RazorPay Test NetBanking).
    */
   async completeRazorPaySimulation(paymentMethod: 'NetBanking' | 'Card' | 'UPI' = 'NetBanking'): Promise<void> {
@@ -644,16 +718,20 @@ export class DonationPage extends BasePage {
 
     const rzpFrameLocator = this.page.frameLocator('iframe.razorpay-checkout-frame');
 
-    // Handle Contact Details drawer if present
-    const contactOverlay = rzpFrameLocator.locator('[data-testid="contact-overlay-container"], :has-text("Contact details")').first();
-    const contactContinueBtn = rzpFrameLocator.locator('[data-testid="contact-overlay-container"] button:has-text("Continue"), button:has-text("Continue")').first();
-    const phoneInput = rzpFrameLocator.locator('input[type="tel"], input[placeholder*="Mobile"], input[name*="contact"]').first();
+    // Handle Contact Details drawer if present (exclude Card Number input[name="card.number"])
+    const contactHeading = rzpFrameLocator.locator(':text("Contact details")').first();
+    const contactContinueBtn = rzpFrameLocator
+      .locator('[data-testid="contact-overlay-container"] button:has-text("Continue")')
+      .or(rzpFrameLocator.locator('button:has-text("Continue")').last());
+    const phoneInput = rzpFrameLocator
+      .locator('[data-testid="contact-overlay-container"] input[type="tel"], input[name*="contact" i], input[placeholder*="Mobile" i], input[placeholder*="Phone" i]')
+      .first();
 
-    if (await contactOverlay.isVisible({ timeout: 4000 }).catch(() => false)) {
+    if (await contactHeading.isVisible({ timeout: 4000 }).catch(() => false)) {
       console.log('[DonationPage] Razorpay contact overlay detected...');
       if (await phoneInput.isVisible({ timeout: 2000 }).catch(() => false)) {
-        const currentPhone = await phoneInput.inputValue().catch(() => '');
-        if (currentPhone !== '8813868727') {
+        const currentPhone = (await phoneInput.inputValue().catch(() => '')).replace(/\D/g, '');
+        if (!currentPhone.endsWith('8813868727')) {
           console.log('[DonationPage] Filling valid mobile number (8813868727) in Razorpay contact overlay...');
           await phoneInput.click();
           await phoneInput.press('ControlOrMeta+a');
@@ -662,18 +740,19 @@ export class DonationPage extends BasePage {
           await this.page.waitForTimeout(500);
         }
       }
-      if (await contactContinueBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
+      if (await contactContinueBtn.first().isVisible({ timeout: 2000 }).catch(() => false)) {
         console.log('[DonationPage] Clicking Continue in Razorpay contact overlay...');
-        await contactContinueBtn.click({ force: true });
-        await this.page.waitForTimeout(2000);
+        await contactContinueBtn.first().click();
+        await contactHeading.waitFor({ state: 'hidden', timeout: 8000 }).catch(() => {});
+        await this.page.waitForTimeout(1500);
       }
     }
 
-    // Wait for Netbanking option inside the frame
+    // Wait for Netbanking option inside the frame (clickable without backdrop interference)
     const netbankingOption = rzpFrameLocator.locator('button:has-text("Netbanking"), [data-testid="netbanking"], :text("Netbanking")').first();
     await netbankingOption.waitFor({ state: 'visible', timeout: 25000 });
     console.log('[DonationPage] Selecting Netbanking option in Razorpay...');
-    await netbankingOption.click({ force: true });
+    await netbankingOption.click();
     await this.page.waitForTimeout(2000);
 
     // Locate visible bank options inside Razorpay
@@ -855,11 +934,26 @@ export class DonationPage extends BasePage {
    */
   async verifyDashboardTotalDonationKpi(expectedApprovedTotal: number): Promise<void> {
     console.log(`[DonationPage] Verifying Dashboard Total Donation KPI for expected: ₹${expectedApprovedTotal}...`);
-    await this.page.goto(`${envConfig.baseUrl}/en/dashboard/myprofile`, { waitUntil: 'domcontentloaded' });
-    await this.page.waitForTimeout(2000);
 
-    const kpiCard = this.page.locator(':has-text("Total Donation")').first();
-    await kpiCard.waitFor({ state: 'visible', timeout: 10000 });
+    const dashboardSidebarBtn = this.page.locator('nav :text("Dashboard"), a:has-text("Dashboard"), div[role="button"]:has-text("Dashboard"), :text-is("Dashboard")').first();
+    const cleanDashboardUrl = `${envConfig.baseUrl.replace(/\/+$/, '')}/en/dashboard/myprofile`;
+
+    if (await dashboardSidebarBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
+      await dashboardSidebarBtn.click({ force: true });
+      await this.page.waitForURL(/myprofile/i, { timeout: 10000 }).catch(async () => {
+        await this.page.goto(cleanDashboardUrl, { waitUntil: 'domcontentloaded' });
+      });
+    } else {
+      await this.page.goto(cleanDashboardUrl, { waitUntil: 'domcontentloaded' });
+    }
+    await this.page.waitForTimeout(2500);
+
+    const kpiCard = this.page
+      .locator('div')
+      .filter({ has: this.page.locator('h1:has-text("₹")') })
+      .filter({ hasText: /Total Donation|To make donation/i })
+      .last();
+    await kpiCard.waitFor({ state: 'visible', timeout: 15000 });
 
     const fullText = await kpiCard.innerText();
     console.log(`[DonationPage] Dashboard KPI Card text:\n${fullText}`);

@@ -129,7 +129,17 @@ export class RoleSelectionPage extends BasePage {
   async confirmPrimaryMemberSuccess(): Promise<string> {
     console.log('[RoleSelectionPage] Waiting for Primary Member Congratulations popup...');
     const dialog = this.page.locator('[role="dialog"], .MuiDialog-root, .modal').filter({ hasText: /Congratulations/i }).last();
-    await dialog.waitFor({ state: 'visible', timeout: 15000 });
+    try {
+      await dialog.waitFor({ state: 'visible', timeout: 10000 });
+    } catch {
+      if (await this.nextButton.isVisible().catch(() => false)) {
+        console.log('[RoleSelectionPage] Role modal still visible; retrying Next click...');
+        await this.nextButton.click();
+        await dialog.waitFor({ state: 'visible', timeout: 15000 });
+      } else {
+        throw new Error('[RoleSelectionPage] Primary Member Congratulations popup did not appear.');
+      }
+    }
     await this.captureScreenshot('pm_congratulations_popup');
 
     const modalText = await dialog.innerText().catch(() => '');

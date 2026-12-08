@@ -75,8 +75,12 @@ export class BasePage {
 
     const filename = `${name.replace(/[^a-zA-Z0-9_-]/g, '_')}_${Date.now()}.png`;
     const targetPath = path.join(dir, filename);
-    await this.page.screenshot({ path: targetPath, fullPage: true });
-    console.log(`[BasePage] Screenshot captured: ${targetPath}`);
+    try {
+      await this.page.screenshot({ path: targetPath, fullPage: true, animations: 'disabled', timeout: 10000 });
+      console.log(`[BasePage] Screenshot captured: ${targetPath}`);
+    } catch (err: any) {
+      console.warn(`[BasePage] Non-fatal screenshot warning for "${name}": ${err.message}`);
+    }
     return targetPath;
   }
 
